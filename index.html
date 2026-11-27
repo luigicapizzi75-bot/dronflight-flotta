@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dron Flight — Portale Gestione Flotta & Missioni UAS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --df-blue: #1E4E79;
+      --df-sky: #3A86C8;
+      --df-green: #6EB43F;
+      --df-brown: #8C5A2B;
+      --df-ice: #F3F6F9;
+      --df-anthracite: #1F2933;
+      --df-muted: #52606D;
+      --df-border: #D9E2EC;
+      --df-white: #FFFFFF;
+      --df-danger: #B91C1C;
+      --df-warn: #B45309;
+      --df-ok: #3F6F1E;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--df-ice);
+      color: var(--df-anthracite);
+      line-height: 1.5;
+    }
+
+    /* Header */
+    .df-header {
+      background: linear-gradient(135deg, var(--df-blue) 0%, var(--df-sky) 100%);
+      color: var(--df-white);
+      padding: 16px 20px;
+      border-bottom: 4px solid var(--df-green);
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 10px rgba(31, 41, 51, 0.14);
+    }
+
+    .df-header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .df-brand-title {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .df-badge {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: var(--df-white);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .df-creators {
+      font-size: 0.85rem;
+      color: #EBF5FF;
+      margin-top: 2px;
+    }
+
+    .df-header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Navigation Tabs */
+    .df-nav-wrap {
+      background: var(--df-white);
+      border-bottom: 1px solid var(--df-border);
+      padding: 0 16px;
+    }
+
+    .df-nav {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .df-tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--df-muted);
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 12px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .df-tab-btn:hover {
+      color: var(--df-blue);
+    }
+
+    .df-tab-btn.active {
+      color: var(--df-blue);
+      border-bottom-color: var(--df-green);
+    }
+
+    /* Main Container */
+    .df-main {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+    }
+
+    .df-section {
+      display: none;
+    }
+
+    .df-section.active {
+      display: block;
+    }
+
+    /* KPI Grid */
+    .df-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .df-kpi-card {
+      background: var(--df-white);
+      border: 1px solid var(--df-border);
+      border-left: 5px solid var(--df-blue);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 4px rgba(31, 41, 51, 0.05);
+    }
+
+    .df-kpi-card.green { border-left-color: var(--df-green); }
+    .df-kpi-card.sky { border-left-color: var(--df-sky); }
+    .df-kpi-card.brown { border-left-color: var(--df-brown); }
+
+    .df-kpi-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: var(--df-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .df-kpi-value {
+      font-size: 1.7rem;
+      font-weight: 800;
+      color: var(--df-anthracite);
+      margin-top: 4px;
+    }
+
+    /* Cards & Forms */
+    .df-card {
+      background: var(--df-white);
+      border: 1px solid var(--df-border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 4px rgba(31, 41, 51, 0.05);
+    }
+
+    .df-card-title {
+      margin: 0 0 12px;
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: var(--df-blue);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .df-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .df-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .df-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .df-field label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--df-anthracite);
+    }
+
+    .df-field input,
+    .df-field select,
+    .df-field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #CBD2D9;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      color: var(--df-anthracite);
+      background: var(--df-white);
+    }
+
+    .df-field input:focus,
+    .df-field select:focus,
+    .df-field textarea:focus {
+      outline: none;
+      border-color: var(--df-sky);
+      box-shadow: 0 0 0 3px rgba(58, 134, 200, 0.16);
+    }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.18s ease, transform 0.1s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.99);
+    }
+
+    .btn:hover {
+      opacity: 0.92;
+    }
+
+    .btn-primary {
+      background: var(--df-blue);
+      color: var(--df-white);
+    }
+
+    .btn-green {
+      background: var(--df-green);
+      color: var(--df-white);
+    }
+
+    .btn-sky {
+      background: var(--df-sky);
+      color: var(--df-white);
+    }
+
+    .btn-brown {
+      background: var(--df-brown);
+      color: var(--df-white);
+    }
+
+    .btn-light {
+      background: var(--df-ice);
+      color: var(--df-anthracite);
+      border: 1px solid var(--df-border);
+    }
+
+    .btn-danger {
+      background: #FEE2E2;
+      color: var(--df-danger);
+      border: 1px solid #FCA5A5;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
+    /* Tables */
+    .df-table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--df-border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--df-ice);
+      color: var(--df-blue);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .pill-ok {
+      background: #E7F5DC;
+      color: var(--df-ok);
+    }
+
+    .pill-warn {
+      background: #FEF3C7;
+      color: var(--df-warn);
+    }
+
+    .pill-exp {
+      background: #FEE2E2;
+      color: var(--df-danger);
+    }
+
+    .pill-role {
+      background: #E0F2FE;
+      color: var(--df-blue);
+    }
+
+    /* Map */
+    #df-map {
+      height: 360px;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--df-border);
+      margin-bottom: 12px;
+      z-index: 1;
+    }
+
+    /* Normative Boxes */
+    .norm-box {
+      border-left: 4px solid var(--df-blue);
+      background: var(--df-ice);
+      padding: 12px 14px;
+      border-radius: 0 8px 8px 0;
+      margin-bottom: 12px;
+    }
+
+    .norm-box.green { border-left-color: var(--df-green); }
+    .norm-box.brown { border-left-color: var(--df-brown); }
+
+    /* Footer */
+    .df-footer {
+      background: var(--df-anthracite);
+      color: #E4E7EB;
+      padding: 18px 20px;
+      margin-top: 30px;
+      font-size: 0.84rem;
+    }
+
+    .df-footer-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Print / PDF Styles */
+    .pdf-only-header {
+      display: none;
+    }
+
+    @media print {
+      .df-header,
+      .df-nav-wrap,
+      .df-header-actions,
+      .no-print,
+      .btn {
+        display: none !important;
+      }
+
+      body {
+        background: #FFFFFF;
+        color: #1F2933;
+      }
+
+      .df-section {
+        display: block !important;
+        page-break-inside: avoid;
+      }
+
+      .df-main {
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+      }
+
+      .df-card {
+        box-shadow: none;
+        border: 1px solid #CBD2D9;
+        break-inside: avoid;
+      }
+
+      .pdf-only-header {
+        display: block;
+        border-bottom: 3px solid #1E4E79;
+        padding-bottom: 10px;
+        margin-bottom: 16px;
+      }
+
+      .pdf-only-header h1 {
+        margin: 0;
+        color: #1E4E79;
+        font-size: 1.4rem;
+      }
+
+      .pdf-only-header p {
+        margin: 4px 0 0;
+        font-size: 0.85rem;
+        color: #52606D;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Intestazione PDF -->
+  <div class="pdf-only-header">
+    <h1>Dron Flight — Report Operativo Flotta, Personale & Missioni UAS</h1>
+    <p><strong>Ideazione e sviluppo progetto:</strong> Capizzi Luigi, Martuccio Piero e Fanchini Antonella · Generato il <span id="pdf-date"></span></p>
+  </div>
+
+  <!-- Header Principale -->
+  <header class="df-header">
+    <div class="df-header-inner">
+      <div>
+        <h1 class="df-brand-title">
+          <span>Dron Flight</span>
+          <span class="df-badge">Accesso Libero · Flotta & Missioni</span>
+        </h1>
+        <div class="df-creators">
+          Progetto a cura di <strong>Capizzi Luigi</strong>, <strong>Martuccio Piero</strong> e <strong>Fanchini Antonella</strong>
+        </div>
+      </div>
+      <div class="df-header-actions">
+        <button class="btn btn-green" onclick="exportPdfReport()">Esporta PDF Report</button>
+        <button class="btn btn-light" onclick="resetDemoData()">Ripristina Esempi</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigazione -->
+  <nav class="df-nav-wrap">
+    <div class="df-nav" role="tablist">
+      <button class="df-tab-btn active" data-tab="panoramica" onclick="switchTab('panoramica')">Panoramica & PDF</button>
+      <button class="df-tab-btn" data-tab="personale" onclick="switchTab('personale')">Personale & Ore Volo</button>
+      <button class="df-tab-btn" data-tab="flotta" onclick="switchTab('flotta')">Flotta & Assicurazioni</button>
+      <button class="df-tab-btn" data-tab="mappa" onclick="switchTab('mappa')">Mappa & Missioni</button>
+      <button class="df-tab-btn" data-tab="normativa" onclick="switchTab('normativa')">Normativa EASA / ENAC</button>
+    </div>
+  </nav>
+
+  <main class="df-main">
+    <!-- KPI -->
+    <div class="df-kpi-grid">
+      <div class="df-kpi-card">
+        <div class="df-kpi-label">Operatori Registrati</div>
+        <div class="df-kpi-value" id="kpi-staff">0</div>
+      </div>
+      <div class="df-kpi-card green">
+        <div class="df-kpi-label">Ore Volo Totali</div>
+        <div class="df-kpi-value" id="kpi-hours">0.0 h</div>
+      </div>
+      <div class="df-kpi-card sky">
+        <div class="df-kpi-label">Aeromobili in Flotta</div>
+        <div class="df-kpi-value" id="kpi-drones">0</div>
+      </div>
+      <div class="df-kpi-card brown">
+        <div class="df-kpi-label">Missioni Pianificate</div>
+        <div class="df-kpi-value" id="kpi-missions">0</div>
+      </div>
+    </div>
+
+    <!-- SEZIONE 1: PANORAMICA -->
+    <section id="tab-panoramica" class="df-section active">
+      <div class="df-card">
+        <h2 class="df-card-title">Portale Operativo Dron Flight</h2>
+        <p style="margin-top:0;">
+          Spazio operativo aperto senza login per registrare liberamente <strong>Piloti, Osservatori, Istruttori e Allievi</strong>,
+          monitorare le coperture assicurative della flotta, pianificare missioni su mappa e generare report PDF completi.
+        </p>
+        <div class="norm-box green">
+          <strong>Crediti del progetto:</strong> Dron Flight — Ideato e curato da <strong>Capizzi Luigi</strong>, <strong>Martuccio Piero</strong> e <strong>Fanchini Antonella</strong>.
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;">
+          <button class="btn btn-primary" onclick="switchTab('personale')">+ Aggiungi Pilota / Osservatore / Istruttore / Allievo</button>
+          <button class="btn btn-sky" onclick="switchTab('flotta')">+ Registra Drone & Assicurazione</button>
+          <button class="btn btn-brown" onclick="switchTab('mappa')">+ Pianifica Missione su Mappa</button>
+          <button class="btn btn-green" onclick="exportPdfReport()">Stampa / Salva PDF</button>
+        </div>
+      </div>
+
+      <div class="df-card">
+        <h3 class="df-card-title">Riepilogo Rapido Personale & Ore</h3>
+        <div class="df-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nominativo</th>
+                <th>Ruolo Libero</th>
+                <th>Qualifica / Note</th>
+                <th>Ore Volo</th>
+              </tr>
+            </thead>
+            <tbody id="overview-staff-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE 2: PERSONALE (INSERIMENTO LIBERO) -->
+    <section id="tab-personale" class="df-section">
+      <div class="df-card">
+        <h2 class="df-card-title">Inserimento Libero Operatori (Piloti, Osservatori, Istruttori, Allievi)</h2>
+        <form id="staff-form" onsubmit="addStaffMember(event)">
+          <div class="df-grid-3">
+            <div class="df-field">
+              <label for="staff-name">Nome e Cognome *</label>
+              <input id="staff-name" type="text" required placeholder="Es. Capizzi Luigi" />
+            </div>
+            <div class="df-field">
+              <label for="staff-role">Ruolo (inserimento libero o rapido) *</label>
+              <input id="staff-role" type="text" list="role-suggestions" required placeholder="Pilota, Osservatore, Istruttore, Allievo..." />
+              <datalist id="role-suggestions">
+                <option value="Pilota"></option>
+                <option value="Osservatore"></option>
+                <option value="Istruttore"></option>
+                <option value="Allievo"></option>
+                <option value="Pilota / Osservatore"></option>
+              </datalist>
+            </div>
+            <div class="df-field">
+              <label for="staff-hours">Ore di Volo Registrate *</label>
+              <input id="staff-hours" type="number" step="0.1" min="0" required placeholder="Es. 12.5" />
+            </div>
+          </div>
+          <div class="df-grid-2">
+            <div class="df-field">
+              <label for="staff-qual">Qualifiche / Attestati / Competenze</label>
+              <input id="staff-qual" type="text" placeholder="Es. Open A1-A3/A2, Specific STS-01/02, CRM, COM..." />
+            </div>
+            <div class="df-field">
+              <label for="staff-notes">Note Libere</label>
+              <input id="staff-notes" type="text" placeholder="Es. Sessione addestramento, briefing operativo..." />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">Salva Operatore</button>
+        </form>
+      </div>
+
+      <div class="df-card">
+        <h3 class="df-card-title">Elenco Operatori Registrati</h3>
+        <div class="df-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nominativo</th>
+                <th>Ruolo</th>
+                <th>Qualifiche</th>
+                <th>Ore Volo</th>
+                <th>Note</th>
+                <th class="no-print">Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="staff-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE 3: FLOTTA & ASSICURAZIONI -->
+    <section id="tab-flotta" class="df-section">
+      <div class="df-card">
+        <h2 class="df-card-title">Gestione Flotta UAS & Scadenze Assicurative</h2>
+        <form id="drone-form" onsubmit="addDrone(event)">
+          <div class="df-grid-3">
+            <div class="df-field">
+              <label for="drone-model">Modello Aeromobile *</label>
+              <input id="drone-model" type="text" required placeholder="Es. DJI Matrice 4T / Mavic Air 3S / Neo 2" />
+            </div>
+            <div class="df-field">
+              <label for="drone-serial">Matricola / ID D-Flight</label>
+              <input id="drone-serial" type="text" placeholder="Es. SN-001 / ITA-..." />
+            </div>
+            <div class="df-field">
+              <label for="drone-ins-company">Compagnia Assicurativa *</label>
+              <input id="drone-ins-company" type="text" required placeholder="Es. Coverdrone / Polizza UAS" />
+            </div>
+          </div>
+          <div class="df-grid-2">
+            <div class="df-field">
+              <label for="drone-ins-expiry">Scadenza Polizza Assicurativa *</label>
+              <input id="drone-ins-expiry" type="date" required />
+            </div>
+            <div class="df-field">
+              <label for="drone-status">Stato Operativo / Manutenzione</label>
+              <input id="drone-status" type="text" placeholder="Es. Pronto al volo, controllo batterie ok" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-sky">Aggiungi Aeromobile</button>
+        </form>
+      </div>
+
+      <div class="df-card">
+        <h3 class="df-card-title">Stato Assicurazioni & Flotta</h3>
+        <div class="df-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Modello</th>
+                <th>Matricola / ID</th>
+                <th>Assicurazione</th>
+                <th>Scadenza</th>
+                <th>Stato Copertura</th>
+                <th>Note</th>
+                <th class="no-print">Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="drone-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE 4: MAPPA & MISSIONI -->
+    <section id="tab-mappa" class="df-section">
+      <div class="df-card">
+        <h2 class="df-card-title">Pianificazione Missioni su Mappa</h2>
+        <p style="margin-top:0; font-size:0.9rem; color:var(--df-muted);">
+          Tocca un punto sulla mappa oppure inserisci manualmente latitudine e longitudine per posizionare il punto di decollo/missione.
+        </p>
+
+        <div id="df-map"></div>
+
+        <form id="mission-form" onsubmit="addMission(event)">
+          <div class="df-grid-3">
+            <div class="df-field">
+              <label for="mission-title">Titolo / Area Missione *</label>
+              <input id="mission-title" type="text" required placeholder="Es. Rilievo area / ispezione / addestramento" />
+            </div>
+            <div class="df-field">
+              <label for="mission-date">Data Missione *</label>
+              <input id="mission-date" type="date" required />
+            </div>
+            <div class="df-field">
+              <label for="mission-category">Scenario Operativo</label>
+              <input id="mission-category" type="text" placeholder="Es. Open A2, Specific STS-01 VLOS, STS-02 BVLOS" />
+            </div>
+          </div>
+          <div class="df-grid-3">
+            <div class="df-field">
+              <label for="mission-lat">Latitudine *</label>
+              <input id="mission-lat" type="number" step="0.000001" required value="45.128500" onchange="syncMarkerFromInputs()" />
+            </div>
+            <div class="df-field">
+              <label for="mission-lng">Longitudine *</label>
+              <input id="mission-lng" type="number" step="0.000001" required value="9.314200" onchange="syncMarkerFromInputs()" />
+            </div>
+            <div class="df-field">
+              <label for="mission-notes">Briefing / Note Spazio Aereo</label>
+              <input id="mission-notes" type="text" placeholder="Es. Verifica D-Flight, quota max, meteo" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-brown">Salva Missione su Mappa</button>
+        </form>
+      </div>
+
+      <div class="df-card">
+        <h3 class="df-card-title">Missioni Salvate</h3>
+        <div class="df-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Missione</th>
+                <th>Data</th>
+                <th>Scenario</th>
+                <th>Coordinate</th>
+                <th>Note</th>
+                <th class="no-print">Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="mission-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE 5: NORMATIVA EASA / ENAC -->
+    <section id="tab-normativa" class="df-section">
+      <div class="df-card">
+        <h2 class="df-card-title">Guida Rapida Normativa EASA / ENAC & Operatività</h2>
+
+        <div class="norm-box">
+          <strong>Categoria OPEN (A1-A3 / A2):</strong> Operazioni a basso rischio con limiti di massa, distanza da persone non coinvolte e quota massima operativa (in genere 120 m AGL salvo restrizioni locali). Verifica sempre le zone geografiche UAS su D-Flight prima del decollo.
+        </div>
+
+        <div class="norm-box green">
+          <strong>Categoria SPECIFIC (STS-01 VLOS / STS-02 BVLOS):</strong> Scenari standard e operazioni con requisiti specifici di mitigazione del rischio, gestione del personale coinvolto (pilota, osservatore ove previsto) e documentazione operativa aggiornata.
+        </div>
+
+        <div class="norm-box brown">
+          <strong>Controlli Pre-Volo & Assicurazione:</strong> Copertura RC verso terzi attiva per l'attività svolta, controllo integrità aeromobile, eliche, batterie e calibrazioni sensori prima di ogni missione.
+        </div>
+
+        <div class="df-field" style="margin-top:14px;">
+          <label for="norm-custom-notes">Note Normative & Checklist Interna del Team</label>
+          <textarea id="norm-custom-notes" rows="4" placeholder="Scrivi qui promemoria normativi, procedure interne o note per il team..." onchange="saveNormNotes()"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="saveNormNotes()">Salva Note Normative</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="df-footer">
+    <div class="df-footer-inner">
+      <div>
+        <strong>Dron Flight</strong> — Portale Gestione Flotta, Personale & Missioni UAS
+      </div>
+      <div>
+        Progetto ideato e sviluppato da <strong>Capizzi Luigi</strong>, <strong>Martuccio Piero</strong> e <strong>Fanchini Antonella</strong>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const STORAGE_KEY = "dronflight_portal_v1";
+
+    const DEFAULT_STATE = {
+      staff: [
+        {
+          id: 1,
+          name: "Capizzi Luigi",
+          role: "Pilota",
+          hours: 24.5,
+          qual: "Open A1-A3 / A2 · Specific STS-01 / STS-02",
+          notes: "Coordinamento operativo e rilievi"
+        },
+        {
+          id: 2,
+          name: "Martuccio Piero",
+          role: "Pilota",
+          hours: 18.0,
+          qual: "Open A1-A3 / A2 · Specific STS-01 / STS-02",
+          notes: "Riprese aeree e supporto missioni"
+        },
+        {
+          id: 3,
+          name: "Fanchini Antonella",
+          role: "Pilota / Osservatore",
+          hours: 15.5,
+          qual: "Open A1-A3 / A2 · Specific STS-01 / STS-02",
+          notes: "Monitoraggio ambientale e documentazione"
+        }
+      ],
+      drones: [
+        {
+          id: 1,
+          model: "DJI Matrice 4T",
+          serial: "DF-M4T-01",
+          insCompany: "Coverdrone",
+          insExpiry: "2027-06-30",
+          status: "Operativo — sensori e batterie verificati"
+        },
+        {
+          id: 2,
+          model: "DJI Mavic Air 3S",
+          serial: "DF-A3S-02",
+          insCompany: "Coverdrone",
+          insExpiry: "2027-04-15",
+          status: "Operativo"
+        }
+      ],
+      missions: [
+        {
+          id: 1,
+          title: "Missione ricognizione area operativa",
+          date: "2026-11-28",
+          category: "Specific STS-01 VLOS",
+          lat: 45.1285,
+          lng: 9.3142,
+          notes: "Controllo spazio aereo e condizioni meteo"
+        }
+      ],
+      normNotes: "Verificare sempre D-Flight, condizioni meteo locali, integrità batterie e validità polizza prima di ogni decollo."
+    };
+
+    let state = loadState();
+    let map = null;
+    let activeMarker = null;
+    let missionMarkers = [];
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          staff: Array.isArray(parsed.staff) ? parsed.staff : structuredClone(DEFAULT_STATE.staff),
+          drones: Array.isArray(parsed.drones) ? parsed.drones : structuredClone(DEFAULT_STATE.drones),
+          missions: Array.isArray(parsed.missions) ? parsed.missions : structuredClone(DEFAULT_STATE.missions),
+          normNotes: typeof parsed.normNotes === "string" ? parsed.normNotes : DEFAULT_STATE.normNotes
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function resetDemoData() {
+      if (confirm("Vuoi ripristinare i dati di esempio iniziali di Dron Flight?")) {
+        state = structuredClone(DEFAULT_STATE);
+        saveState();
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".df-tab-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".df-section").forEach((sec) => {
+        sec.classList.toggle("active", sec.id === `tab-${tabName}`);
+      });
+
+      if (tabName === "mappa") {
+        setTimeout(() => {
+          initMapIfNeeded();
+          map.invalidateSize();
+        }, 80);
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text == null ? "" : String(text);
+      return div.innerHTML;
+    }
+
+    function getInsuranceBadge(expiryStr) {
+      if (!expiryStr) return `<span class="pill pill-warn">Non indicata</span>`;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(expiryStr + "T00:00:00");
+      const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+
+      if (diffDays < 0) {
+        return `<span class="pill pill-exp">Scaduta</span>`;
+      }
+      if (diffDays <= 30) {
+        return `<span class="pill pill-warn">In scadenza (${diffDays}g)</span>`;
+      }
+      return `<span class="pill pill-ok">Attiva</span>`;
+    }
+
+    function addStaffMember(e) {
+      e.preventDefault();
+      const name = document.getElementById("staff-name").value.trim();
+      const role = document.getElementById("staff-role").value.trim();
+      const hours = parseFloat(document.getElementById("staff-hours").value) || 0;
+      const qual = document.getElementById("staff-qual").value.trim();
+      const notes = document.getElementById("staff-notes").value.trim();
+
+      if (!name || !role) return;
+
+      state.staff.push({
+        id: Date.now(),
+        name,
+        role,
+        hours,
+        qual,
+        notes
+      });
+
+      e.target.reset();
+      saveState();
+    }
+
+    function deleteStaffMember(id) {
+      state.staff = state.staff.filter((item) => item.id !== id);
+      saveState();
+    }
+
+    function addDrone(e) {
+      e.preventDefault();
+      const model = document.getElementById("drone-model").value.trim();
+      const serial = document.getElementById("drone-serial").value.trim();
+      const insCompany = document.getElementById("drone-ins-company").value.trim();
+      const insExpiry = document.getElementById("drone-ins-expiry").value;
+      const status = document.getElementById("drone-status").value.trim();
+
+      if (!model || !insCompany) return;
+
+      state.drones.push({
+        id: Date.now(),
+        model,
+        serial,
+        insCompany,
+        insExpiry,
+        status
+      });
+
+      e.target.reset();
+      saveState();
+    }
+
+    function deleteDrone(id) {
+      state.drones = state.drones.filter((item) => item.id !== id);
+      saveState();
+    }
+
+    function addMission(e) {
+      e.preventDefault();
+      const title = document.getElementById("mission-title").value.trim();
+      const date = document.getElementById("mission-date").value;
+      const category = document.getElementById("mission-category").value.trim();
+      const lat = parseFloat(document.getElementById("mission-lat").value);
+      const lng = parseFloat(document.getElementById("mission-lng").value);
+      const notes = document.getElementById("mission-notes").value.trim();
+
+      if (!title || Number.isNaN(lat) || Number.isNaN(lng)) return;
+
+      state.missions.push({
+        id: Date.now(),
+        title,
+        date,
+        category,
+        lat,
+        lng,
+        notes
+      });
+
+      document.getElementById("mission-title").value = "";
+      document.getElementById("mission-notes").value = "";
+      saveState();
+    }
+
+    function deleteMission(id) {
+      state.missions = state.missions.filter((item) => item.id !== id);
+      saveState();
+    }
+
+    function saveNormNotes() {
+      state.normNotes = document.getElementById("norm-custom-notes").value;
+      saveState();
+    }
+
+    function initMapIfNeeded() {
+      if (map || typeof L === "undefined") return;
+      const defaultLat = parseFloat(document.getElementById("mission-lat").value) || 45.1285;
+      const defaultLng = parseFloat(document.getElementById("mission-lng").value) || 9.3142;
+
+      map = L.map("df-map").setView([defaultLat, defaultLng], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+
+      activeMarker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(map);
+      activeMarker.bindPopup("Punto selezione missione").openPopup();
+
+      activeMarker.on("dragend", function () {
+        const pos = activeMarker.getLatLng();
+        document.getElementById("mission-lat").value = pos.lat.toFixed(6);
+        document.getElementById("mission-lng").value = pos.lng.toFixed(6);
+      });
+
+      map.on("click", function (e) {
+        const { lat, lng } = e.latlng;
+        activeMarker.setLatLng([lat, lng]);
+        document.getElementById("mission-lat").value = lat.toFixed(6);
+        document.getElementById("mission-lng").value = lng.toFixed(6);
+      });
+
+      renderMissionMarkers();
+    }
+
+    function syncMarkerFromInputs() {
+      if (!map || !activeMarker) return;
+      const lat = parseFloat(document.getElementById("mission-lat").value);
+      const lng = parseFloat(document.getElementById("mission-lng").value);
+      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        activeMarker.setLatLng([lat, lng]);
+        map.panTo([lat, lng]);
+      }
+    }
+
+    function focusMissionOnMap(lat, lng, title) {
+      switchTab("mappa");
+      setTimeout(() => {
+        initMapIfNeeded();
+        map.invalidateSize();
+        map.setView([lat, lng], 14);
+        activeMarker.setLatLng([lat, lng]).bindPopup(escapeHtml(title)).openPopup();
+        document.getElementById("mission-lat").value = Number(lat).toFixed(6);
+        document.getElementById("mission-lng").value = Number(lng).toFixed(6);
+      }, 100);
+    }
+
+    function renderMissionMarkers() {
+      if (!map) return;
+      missionMarkers.forEach((m) => map.removeLayer(m));
+      missionMarkers = [];
+
+      state.missions.forEach((m) => {
+        if (typeof m.lat === "number" && typeof m.lng === "number") {
+          const marker = L.circleMarker([m.lat, m.lng], {
+            radius: 7,
+            color: "#1E4E79",
+            fillColor: "#6EB43F",
+            fillOpacity: 0.9
+          }).addTo(map);
+          marker.bindPopup(`<strong>${escapeHtml(m.title)}</strong><br/>${escapeHtml(m.date || "")}`);
+          missionMarkers.push(marker);
+        }
+      });
+    }
+
+    function renderAll() {
+      const totalHours = state.staff.reduce((sum, s) => sum + (parseFloat(s.hours) || 0), 0);
+      document.getElementById("kpi-staff").textContent = state.staff.length;
+      document.getElementById("kpi-hours").textContent = `${totalHours.toFixed(1)} h`;
+      document.getElementById("kpi-drones").textContent = state.drones.length;
+      document.getElementById("kpi-missions").textContent = state.missions.length;
+
+      // Overview staff
+      const overviewBody = document.getElementById("overview-staff-body");
+      overviewBody.innerHTML = state.staff.length
+        ? state.staff.map((s) => `
+            <tr>
+              <td><strong>${escapeHtml(s.name)}</strong></td>
+              <td><span class="pill pill-role">${escapeHtml(s.role)}</span></td>
+              <td>${escapeHtml(s.qual || "—")}</td>
+              <td><strong>${(parseFloat(s.hours) || 0).toFixed(1)} h</strong></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="4">Nessun operatore inserito.</td></tr>`;
+
+      // Staff table
+      const staffBody = document.getElementById("staff-table-body");
+      staffBody.innerHTML = state.staff.length
+        ? state.staff.map((s) => `
+            <tr>
+              <td><strong>${escapeHtml(s.name)}</strong></td>
+              <td><span class="pill pill-role">${escapeHtml(s.role)}</span></td>
+              <td>${escapeHtml(s.qual || "—")}</td>
+              <td><strong>${(parseFloat(s.hours) || 0).toFixed(1)} h</strong></td>
+              <td>${escapeHtml(s.notes || "—")}</td>
+              <td class="no-print"><button class="btn btn-danger" onclick="deleteStaffMember(${s.id})">Elimina</button></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6">Nessun operatore registrato.</td></tr>`;
+
+      // Drones table
+      const droneBody = document.getElementById("drone-table-body");
+      droneBody.innerHTML = state.drones.length
+        ? state.drones.map((d) => `
+            <tr>
+              <td><strong>${escapeHtml(d.model)}</strong></td>
+              <td>${escapeHtml(d.serial || "—")}</td>
+              <td>${escapeHtml(d.insCompany)}</td>
+              <td>${escapeHtml(d.insExpiry || "—")}</td>
+              <td>${getInsuranceBadge(d.insExpiry)}</td>
+              <td>${escapeHtml(d.status || "—")}</td>
+              <td class="no-print"><button class="btn btn-danger" onclick="deleteDrone(${d.id})">Elimina</button></td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="7">Nessun aeromobile registrato.</td></tr>`;
+
+      // Missions table
+      const missionBody = document.getElementById("mission-table-body");
+      missionBody.innerHTML = state.missions.length
+        ? state.missions.map((m) => `
+            <tr>
+              <td><strong>${escapeHtml(m.title)}</strong></td>
+              <td>${escapeHtml(m.date || "—")}</td>
+              <td>${escapeHtml(m.category || "—")}</td>
+              <td>${Number(m.lat).toFixed(5)}, ${Number(m.lng).toFixed(5)}</td>
+              <td>${escapeHtml(m.notes || "—")}</td>
+              <td class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-light" onclick="focusMissionOnMap(${m.lat}, ${m.lng}, '${escapeHtml(m.title).replace(/'/g, "")}')">Mappa</button>
+                <button class="btn btn-danger" onclick="deleteMission(${m.id})">Elimina</button>
+              </td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="6">Nessuna missione pianificata.</td></tr>`;
+
+      document.getElementById("norm-custom-notes").value = state.normNotes || "";
+      renderMissionMarkers();
+    }
+
+    function exportPdfReport() {
+      document.getElementById("pdf-date").textContent = new Date().toLocaleString("it-IT");
+      window.print();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
